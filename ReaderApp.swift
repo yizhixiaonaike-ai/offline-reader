@@ -1109,13 +1109,13 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("应用") {
-                LabeledContent("书籍存储","value:本机")
-                LabeledContent("版本",Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "2.5")
+               LabeledContent("书籍存储", value: "本机")
+                LabeledContent("版本",value: Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "2.5")
             }
             Section("离线听书默认设置") { VoiceControls() }
             Section("关于奈芙") {
                 Text("奈芙阅读器").font(.headline)
-                if let author=metadata("NaifuAuthor"){LabeledContent("作者",author)}
+                if let author=metadata("NaifuAuthor"){LabeledContent("作者",value: author)}
                 if let email=metadata("NaifuAuthorEmail"),let url=URL(string:"mailto:"+email){Link(email,destination:url)}
                 if let repo=metadata("NaifuRepository"),let url=URL(string:repo),url.scheme=="https"{Link("GitHub 项目",destination:url)}
                 Text("仅供个人学习与使用。未经作者授权，不得倒卖本应用的自有部分。").font(.footnote).foregroundStyle(.secondary)
