@@ -27,12 +27,22 @@ jobs:
           options:
             deploymentTarget:
               iOS: "16.0"
+          packages:
+            ZIPFoundation:
+              url: https://github.com/weichsel/ZIPFoundation.git
+              exactVersion: 0.9.19
+            SwiftSoup:
+              url: https://github.com/scinfu/SwiftSoup.git
+              exactVersion: 2.7.6
           targets:
             OfflineReader:
               type: application
               platform: iOS
               sources:
                 - Sources
+              dependencies:
+                - package: ZIPFoundation
+                - package: SwiftSoup
               settings:
                 base:
                   PRODUCT_BUNDLE_IDENTIFIER: com.offlinereader.app
@@ -47,6 +57,12 @@ jobs:
           EOF
 
           xcodegen generate
+
+      - name: Resolve Package Dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project OfflineReader.xcodeproj \
+            -scheme OfflineReader
 
       - name: Build Application
         run: |
