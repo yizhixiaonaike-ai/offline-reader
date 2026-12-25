@@ -1109,7 +1109,7 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("应用") {
-                LabeledContent("书籍存储","本机")
+                LabeledContent("书籍存储","value:本机")
                 LabeledContent("版本",Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "2.5")
             }
             Section("离线听书默认设置") { VoiceControls() }
