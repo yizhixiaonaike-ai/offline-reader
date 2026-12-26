@@ -54,41 +54,6 @@ enum HomeTab: String, CaseIterable {
     case books = "书架", sources = "找书", stats = "统计", style = "主题", settings = "设置"
     var icon: String { switch self { case .books: return "books.vertical"; case .sources: return "globe.asia.australia"; case .stats: return "chart.bar.xaxis"; case .style: return "paintpalette"; case .settings: return "gearshape" } }
 }
-// Use a native document picker in copy mode, so file-provider access
-// is completed before ebook parsing starts.
-struct BookDocumentPicker: UIViewControllerRepresentable {
-    let allowsMultipleSelection: Bool
-    let onPick: ([URL]) -> Void
-    let onCancel: () -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onPick: onPick, onCancel: onCancel)
-    }
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let supportedTypes = BookParser.supported.compactMap { UTType(filenameExtension: $0) }
-        // .data lets file providers expose EPUB even when they label it as a generic ZIP/data file.
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: supportedTypes + [.data], asCopy: true)
-        picker.allowsMultipleSelection = allowsMultipleSelection
-        picker.delegate = context.coordinator
-        return picker
-    }
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let onPick: ([URL]) -> Void
-        let onCancel: () -> Void
-        init(onPick: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void) {
-            self.onPick = onPick
-            self.onCancel = onCancel
-        }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onPick(urls)
-        }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            onCancel()
-        }
-    }
-}
-
 struct HomeView: View {
     @EnvironmentObject var store: LibraryStore
     @State private var tab: HomeTab = .books
@@ -125,27 +90,27 @@ struct HomeView: View {
                 }.accessibilityAddTraits(.isModal)
             }
         }
-        .sheet(isPresented:$importer) {
-            BookDocumentPicker(allowsMultipleSelection:pickerAllowsMultiple, onPick:{ urls in
-                // Copy while the provider grant is still active, before the picker is dismissed.
-                // Start the import directly here: sheet onDismiss closures capture stale
-                // @State values from when the sheet was presented, so pending URLs
-                // read there are always empty and the import silently never happens.
+        .fileImporter(isPresented:$importer, allowedContentTypes:[.item], allowsMultipleSelection:pickerAllowsMultiple) { result in
+            // Native SwiftUI importer: every file is selectable (.item), format
+            // validation happens in stagePickedBook with a visible error.
+            // The previous UIDocumentPickerViewController-in-a-sheet never
+            // delivered picks on current iOS, so tapping a book did nothing.
+            switch result {
+            case .success(let urls):
                 var staged: [URL] = []
                 var errors: [String] = []
                 for url in urls {
                     do { staged.append(try LibraryStore.stagePickedBook(url)) }
                     catch { errors.append("\(url.lastPathComponent)：\(error.localizedDescription)") }
                 }
-                importer = false
                 if staged.isEmpty {
-                    if !errors.isEmpty { store.error = errors.joined(separator:"\n") }
+                    if !errors.isEmpty { DispatchQueue.main.async { store.error = errors.joined(separator:"\n") } }
                 } else {
-                    DispatchQueue.main.async { startImport(staged, staged:true, initialErrors:errors) }
+                    startImport(staged, staged:true, initialErrors:errors)
                 }
-            }, onCancel:{
-                importer = false
-            })
+            case .failure(let error):
+                DispatchQueue.main.async { store.error = error.localizedDescription }
+            }
         }
         .onOpenURL { url in
             // Books shared/opened into the app from Files, WeChat, browsers, etc.
@@ -215,7 +180,7 @@ struct HomeView: View {
             var count = 0
             defer {
                 importing = false
-                importResult = count > 0 ? "成功导入 \(count) 本书" : ""
+                importResult = count > 0 ? "成功导入 \(count) 本书" : "导入失败，原因见弹窗"
                 if !errors.isEmpty { store.error = errors.joined(separator:"\n") }
             }
             for (index,url) in urls.enumerated() {
