@@ -20,7 +20,7 @@ jobs:
       - name: Generate Xcode Project
         run: |
           mkdir -p Sources
-          cp ReaderApp.swift Sources/
+          cp *.swift Sources/
 
           cat > project.yml <<'EOF'
           name: OfflineReader
@@ -51,6 +51,8 @@ jobs:
                   GENERATE_INFOPLIST_FILE: YES
                   INFOPLIST_KEY_CFBundleDisplayName: "离线阅读器"
                   INFOPLIST_KEY_UILaunchScreen_Generation: YES
+                  INFOPLIST_KEY_UIFileSharingEnabled: YES
+                  INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
                   TARGETED_DEVICE_FAMILY: "1,2"
                   CODE_SIGNING_ALLOWED: NO
                   CODE_SIGNING_REQUIRED: NO
